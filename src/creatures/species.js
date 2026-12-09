@@ -1,6 +1,7 @@
 /*
  * 灵体图鉴数据。每个条目是一个“物种”在某一阶段的定义。
- * evolvesTo 指向下一阶段的物种 id；null 表示下一阶段还没有制作。
+ * model 决定用哪套基础模型；evolvesTo 指向下一阶段的物种 id，null 表示还没有制作。
+ * action 是“动作”按钮上的文字；view 是查看器的镜头（注视高度和距离）。
  * 名字均为暂定名。
  */
 
@@ -12,6 +13,31 @@ export const SPECIES = [
     name: "煦灵",
     element: "炎",
     stage: 0,
+    model: "hatchling",
+    action: "逗它开心",
+    view: { y: 1.6, dist: 11 },
+    trait: "冲在前面的热血型",
+    evolvesTo: "xi",
+    body: 0xe9524f,
+    belly: 0xffdf9e,
+    accent: 0xa82436,
+    accent2: 0xf6a23a,
+    horn: 0xfff3dc,
+    iris: "#ffb21f",
+    irisDark: "#7a1626",
+    core: 0xffc93d,
+    gear: "horn",
+    wing: "bat",
+    tail: "sun",
+  },
+  {
+    id: "xi",
+    name: "曦龙",
+    element: "炎",
+    stage: 1,
+    model: "drake",
+    action: "炎息",
+    view: { y: 2.6, dist: 17 },
     trait: "冲在前面的热血型",
     evolvesTo: null,
     body: 0xe9524f,
@@ -31,6 +57,9 @@ export const SPECIES = [
     name: "澜灵",
     element: "水",
     stage: 0,
+    model: "hatchling",
+    action: "逗它开心",
+    view: { y: 1.6, dist: 11 },
     trait: "顺势而为、适应力强",
     evolvesTo: null,
     body: 0x5fb9ea,
@@ -50,6 +79,9 @@ export const SPECIES = [
     name: "岚灵",
     element: "风",
     stage: 0,
+    model: "hatchling",
+    action: "逗它开心",
+    view: { y: 1.6, dist: 11 },
     trait: "自由、灵活、爱交朋友",
     evolvesTo: null,
     body: 0x93d86c,
@@ -69,6 +101,9 @@ export const SPECIES = [
     name: "霆灵",
     element: "雷",
     stage: 0,
+    model: "hatchling",
+    action: "逗它开心",
+    view: { y: 1.6, dist: 11 },
     trait: "独行、爆发力强",
     evolvesTo: null,
     body: 0xb9a8f2,

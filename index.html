@@ -24,28 +24,29 @@
       </header>
 
       <aside class="card" aria-label="灵体档案">
-        <p class="card-label">灵契图鉴 · 幼年期</p>
+        <p class="card-label" id="card-label"></p>
         <h2><span data-info="name"></span><small>暂定名</small></h2>
         <dl>
           <div><dt>属性</dt><dd data-info="element"></dd></div>
           <div><dt>阶段</dt><dd data-info="stage"></dd></div>
           <div><dt>性格</dt><dd data-info="trait"></dd></div>
-          <div><dt>下一阶段</dt><dd data-info="next"></dd></div>
         </dl>
         <label class="grow">
           <span>成长度</span>
           <input id="grow" type="range" min="0" max="1" step="0.01" value="0" />
         </label>
+        <button id="btn-evolve" type="button" disabled></button>
       </aside>
 
       <nav id="roster" class="roster" aria-label="选择灵体"></nav>
 
       <nav class="actions" aria-label="操作">
-        <button id="btn-hop" type="button">逗它开心</button>
+        <button id="btn-act" type="button"></button>
         <button id="btn-spin" type="button" aria-pressed="true">自动旋转</button>
         <button id="btn-export" type="button">导出 GLB</button>
       </nav>
       <p class="hint">拖动旋转 · 滚轮缩放</p>
+      <div id="flash" aria-hidden="true"></div>
     </main>
     <script type="module" src="src/main.js"></script>
   </body>

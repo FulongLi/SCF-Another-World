@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/OrbitControls.js";
 import { SPECIES, STAGES } from "./creatures/species.js";
 import { createHatchling } from "./creatures/hatchling.js";
+import { createDrake } from "./creatures/drake.js";
 
 const canvas = document.getElementById("stage");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -78,29 +79,59 @@ scene.add(shadowCatcher);
 
 /* ---------- 图鉴 ---------- */
 
-const creatures = new Map(SPECIES.map((s) => [s.id, createHatchling(s)]));
+const BUILDERS = { hatchling: createHatchling, drake: createDrake };
+const creatures = new Map(SPECIES.map((s) => [s.id, BUILDERS[s.model](s)]));
 let current = null;
 let time = 0;
 let paused = false;
+let evolution = null; // 进化演出进行中时的状态
 
 const $ = (sel) => document.querySelector(sel);
 const growInput = $("#grow");
+const evolveBtn = $("#btn-evolve");
+const hex = (n) => `#${n.toString(16).padStart(6, "0")}`;
 
-function select(id) {
+function refreshEvolve() {
+  const s = current.spec;
+  const ready = Boolean(s.evolvesTo) && Number(growInput.value) >= 1 && !evolution;
+  evolveBtn.disabled = !ready;
+  evolveBtn.textContent = s.evolvesTo
+    ? ready || evolution
+      ? `进化为${STAGES[s.stage + 1]}`
+      : "成长度满后可进化"
+    : `${STAGES[s.stage + 1]}尚未开放`;
+}
+
+function select(id, { keepCamera = false } = {}) {
   if (current) scene.remove(current.object);
   current = creatures.get(id);
+  current.object.scale.setScalar(1);
+  current.object.rotation.y = 0;
   scene.add(current.object);
-  current.setGrow(Number(growInput.value));
+  growInput.value = 0;
+  current.setGrow(0);
   const s = current.spec;
   $('[data-info="name"]').textContent = s.name;
   $('[data-info="element"]').textContent = s.element;
   $('[data-info="stage"]').textContent = STAGES[s.stage];
   $('[data-info="trait"]').textContent = s.trait;
-  $('[data-info="next"]').textContent = s.evolvesTo ? STAGES[s.stage + 1] : `${STAGES[s.stage + 1]}（制作中）`;
-  document.documentElement.style.setProperty("--element", `#${s.body.toString(16).padStart(6, "0")}`);
+  $("#card-label").textContent = `灵契图鉴 · 第 ${s.stage + 1} 阶段`;
+  $("#btn-act").textContent = s.action;
+  document.documentElement.style.setProperty("--element", hex(s.body));
   for (const b of document.querySelectorAll("#roster button")) {
     b.setAttribute("aria-pressed", String(b.dataset.id === id));
   }
+  if (!keepCamera) frame(s.view);
+  refreshEvolve();
+}
+
+// 把镜头对准当前灵体：保持观察方向，只改注视点和距离。
+function frame(view) {
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  // 竖屏时下方有档案卡，把注视点压低一些，让灵体显示在卡片上方。
+  const y = camera.aspect < 1 ? view.y - view.dist * 0.1 : view.y;
+  controls.target.set(0, y, 0);
+  camera.position.copy(controls.target).addScaledVector(dir, view.dist);
 }
 
 const roster = $("#roster");
@@ -108,13 +139,88 @@ for (const s of SPECIES) {
   const b = document.createElement("button");
   b.type = "button";
   b.dataset.id = s.id;
-  b.innerHTML = `<i style="background:#${s.body.toString(16).padStart(6, "0")}"></i>${s.element} · ${s.name}`;
-  b.addEventListener("click", () => select(s.id));
+  b.dataset.stage = s.stage;
+  b.innerHTML = `<i style="background:${hex(s.body)}"></i>${s.element} · ${s.name}<small>${STAGES[s.stage]}</small>`;
+  b.addEventListener("click", () => !evolution && select(s.id));
   roster.append(b);
 }
 
+/* ---------- 进化演出 ---------- */
+
+const glow = new THREE.Mesh(
+  new THREE.SphereGeometry(1, 32, 24),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }),
+);
+glow.visible = false;
+scene.add(glow);
+const flash = $("#flash");
+const EVO = { charge: 1.6, total: 3.4 };
+
+function startEvolution() {
+  const s = current.spec;
+  if (!s.evolvesTo || evolution) return;
+  const next = creatures.get(s.evolvesTo).spec;
+  evolution = {
+    start: time,
+    to: s.evolvesTo,
+    swapped: false,
+    fromView: s.view,
+    toView: next.view,
+    spin: controls.autoRotate,
+  };
+  controls.autoRotate = false;
+  glow.material.color.set(s.core);
+  glow.visible = true;
+  refreshEvolve();
+}
+
+function updateEvolution() {
+  if (!evolution) return;
+  const a = time - evolution.start;
+  const ease = (x) => x * x * (3 - 2 * x);
+  if (a < EVO.charge) {
+    // 蓄力：越转越快，光球把它包起来
+    const k = ease(a / EVO.charge);
+    current.object.rotation.y = k * k * Math.PI * 6;
+    current.object.scale.setScalar(1 + Math.sin(a * 22) * 0.03 * k);
+    glow.position.set(0, evolution.fromView.y, 0);
+    glow.scale.setScalar(0.4 + k * evolution.fromView.y * 1.5);
+    glow.material.opacity = k;
+    flash.style.opacity = String(Math.max(0, k - 0.75) * 4);
+  } else {
+    if (!evolution.swapped) {
+      evolution.swapped = true;
+      select(evolution.to, { keepCamera: true });
+    }
+    // 绽放：光球炸开散去，新形态从小弹到正常大小
+    const k = Math.min((a - EVO.charge) / (EVO.total - EVO.charge), 1);
+    const pop = 1 + Math.sin(Math.min(k * 2.2, 1) * Math.PI) * 0.12;
+    current.object.scale.setScalar((0.55 + 0.45 * ease(Math.min(k * 2.2, 1))) * pop);
+    const view = {
+      y: THREE.MathUtils.lerp(evolution.fromView.y, evolution.toView.y, ease(k)),
+      dist: THREE.MathUtils.lerp(evolution.fromView.dist, evolution.toView.dist, ease(k)),
+    };
+    frame(view);
+    glow.position.set(0, view.y, 0);
+    glow.scale.setScalar(evolution.toView.y * (1.5 + k * 3));
+    glow.material.opacity = Math.max(0, 1 - k * 1.8);
+    flash.style.opacity = String(Math.max(0, 1 - k * 2.5));
+    if (k >= 1) {
+      glow.visible = false;
+      flash.style.opacity = "0";
+      controls.autoRotate = evolution.spin;
+      evolution = null;
+      current.object.scale.setScalar(1);
+      current.act(time);
+      refreshEvolve();
+    }
+  }
+}
+
+evolveBtn.addEventListener("click", startEvolution);
+growInput.addEventListener("input", refreshEvolve);
 growInput.addEventListener("input", () => current.setGrow(Number(growInput.value)));
-$("#btn-hop").addEventListener("click", () => current.hop(time));
+$("#btn-act").addEventListener("click", () => !evolution && current.act(time));
 const spinBtn = $("#btn-spin");
 spinBtn.addEventListener("click", () => {
   controls.autoRotate = !controls.autoRotate;
@@ -143,18 +249,25 @@ function resize() {
   camera.fov = w < h ? Math.min(32 * (h / w) * 0.75, 62) : 32;
   camera.updateProjectionMatrix();
 }
-window.addEventListener("resize", resize);
+window.addEventListener("resize", () => {
+  resize();
+  if (current && !evolution) frame(current.spec.view);
+});
 resize();
 
-// 供自动化截图使用：?id=lan&t=1.2&grow=1&hop=1
+// 供自动化截图使用：?id=xi&t=1.2&grow=1&act=0.9（act 为动作已进行的秒数）
 const q = new URLSearchParams(location.search);
-if (q.has("grow")) growInput.value = q.get("grow");
 select(q.get("id") ?? SPECIES[0].id);
+if (q.has("grow")) {
+  growInput.value = q.get("grow");
+  current.setGrow(Number(growInput.value));
+  refreshEvolve();
+}
 if (q.has("t")) {
   paused = true;
   time = Number(q.get("t"));
   controls.autoRotate = false;
-  if (q.has("hop")) current.hop(time - 0.3);
+  if (q.has("act")) current.act(time - Number(q.get("act")));
 }
 
 const clock = new THREE.Clock();
@@ -162,9 +275,10 @@ renderer.setAnimationLoop(() => {
   const dt = clock.getDelta();
   if (!paused) time += dt;
   current.update(time);
+  updateEvolution();
   ring.rotation.z = time * 0.08;
   controls.update();
   renderer.render(scene, camera);
 });
 
-window.__scene = { scene, camera, controls, creatures };
+window.__scene = { scene, camera, controls, creatures, frame };

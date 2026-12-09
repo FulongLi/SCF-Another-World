@@ -143,7 +143,7 @@ function buildHeadGear(spec, side) {
   return g;
 }
 
-function buildTailTip(spec) {
+export function buildTailTip(spec) {
   const g = new THREE.Group();
   if (spec.tail === "sun") {
     // 一颗发光的小太阳：光球 + 一圈短芒
@@ -321,7 +321,7 @@ export function createHatchling(spec) {
 
   function update(t) {
     const g = state.grow;
-    root.scale.setScalar(1 + g * 0.3);
+    root.scale.setScalar(1 + g * 0.2);
     headG.scale.setScalar(1 - g * 0.13);
     bodyG.scale.set(1 + g * 0.06, 1 + g * 0.16, 1 + g * 0.06);
     headG.position.y = 2.08 + g * 0.22;
@@ -351,7 +351,7 @@ export function createHatchling(spec) {
     const flap = Math.sin(t * (joy ? 22 : 7));
     for (const { pivot, side } of wings) {
       pivot.rotation.z = side * (0.15 + flap * (joy ? 0.45 : 0.16));
-      pivot.scale.setScalar(1.3 + g * 0.4);
+      pivot.scale.setScalar(1.3 + g * 0.2);
     }
     for (const { pivot, side, rest } of gear) {
       pivot.rotation.z = rest + side * Math.sin(t * 2.4 + 1) * 0.04;
@@ -385,7 +385,7 @@ export function createHatchling(spec) {
     object: root,
     spec,
     update,
-    hop(t) {
+    act(t) {
       state.hopStart = t;
     },
     setGrow(v) {

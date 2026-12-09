@@ -174,6 +174,40 @@ h1 span {
   border: 2px solid rgba(255, 255, 255, 0.8);
 }
 
+.roster small {
+  margin-left: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.roster button[data-stage="1"] {
+  margin-left: 22px;
+}
+
+#btn-evolve {
+  width: 100%;
+  margin-top: 14px;
+  border-color: var(--element, var(--accent));
+  background: color-mix(in srgb, var(--element, var(--accent)) 35%, transparent);
+  font-weight: 600;
+}
+
+#btn-evolve:disabled {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--muted);
+  font-weight: 400;
+  cursor: default;
+}
+
+#flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .actions {
   position: absolute;
   left: 50%;
@@ -208,7 +242,7 @@ button[aria-pressed="true"] {
   border-color: var(--accent);
 }
 
-#btn-hop {
+#btn-act {
   border-color: rgba(242, 124, 34, 0.6);
   background: rgba(242, 124, 34, 0.2);
 }
@@ -253,13 +287,27 @@ button[aria-pressed="true"] {
   }
 
   .roster {
-    top: 76px;
+    top: 72px;
     left: 12px;
+    right: 12px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
   }
 
   .roster button {
-    padding: 6px 12px 6px 8px;
+    gap: 6px;
+    padding: 5px 10px 5px 6px;
     font-size: 12px;
+  }
+
+  .roster button[data-stage="1"] {
+    margin-left: 0;
+  }
+
+  .roster i {
+    width: 14px;
+    height: 14px;
   }
 
   .card h2 {
