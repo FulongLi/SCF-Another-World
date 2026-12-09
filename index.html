@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>另一个世界 · 龙舍</title>
+    <title>另一个世界 · 灵体图鉴</title>
     <link rel="stylesheet" href="styles.css" />
     <script type="importmap">
       {
@@ -16,29 +16,32 @@
   </head>
   <body>
     <main class="viewer">
-      <canvas id="stage" aria-label="可拖动旋转的 3D 龙模型"></canvas>
+      <canvas id="stage" aria-label="可拖动旋转的 3D 灵体模型"></canvas>
 
       <header class="brand">
         <p class="eyebrow">Spirit Connect · Another World</p>
-        <h1>另一个世界 <span>龙舍</span></h1>
+        <h1>另一个世界 <span>灵体图鉴</span></h1>
       </header>
 
-      <aside class="card" aria-label="龙的档案">
-        <p class="card-label">灵契档案 · 原型 01</p>
+      <aside class="card" aria-label="灵体档案">
+        <p class="card-label">灵契图鉴 · 幼年期</p>
         <h2><span data-info="name"></span><small>暂定名</small></h2>
         <dl>
           <div><dt>属性</dt><dd data-info="element"></dd></div>
-          <div><dt>体型</dt><dd data-info="body"></dd></div>
           <div><dt>阶段</dt><dd data-info="stage"></dd></div>
+          <div><dt>性格</dt><dd data-info="trait"></dd></div>
+          <div><dt>下一阶段</dt><dd data-info="next"></dd></div>
         </dl>
-        <figure>
-          <img src="assets/concept/long_light.jpg" alt="赤曦的原创设定图" />
-          <figcaption>原创设定图</figcaption>
-        </figure>
+        <label class="grow">
+          <span>成长度</span>
+          <input id="grow" type="range" min="0" max="1" step="0.01" value="0" />
+        </label>
       </aside>
 
+      <nav id="roster" class="roster" aria-label="选择灵体"></nav>
+
       <nav class="actions" aria-label="操作">
-        <button id="btn-roar" type="button">咆哮</button>
+        <button id="btn-hop" type="button">逗它开心</button>
         <button id="btn-spin" type="button" aria-pressed="true">自动旋转</button>
         <button id="btn-export" type="button">导出 GLB</button>
       </nav>

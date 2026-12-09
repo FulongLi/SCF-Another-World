@@ -1,52 +1,48 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/OrbitControls.js";
-import { createLongLight } from "./dragons/longLight.js";
+import { SPECIES, STAGES } from "./creatures/species.js";
+import { createHatchling } from "./creatures/hatchling.js";
 
 const canvas = document.getElementById("stage");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.1;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200);
-camera.position.set(15, 8.5, 22);
+const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 200);
+camera.position.set(4.2, 3.4, 9.6);
 
 const controls = new OrbitControls(camera, canvas);
-controls.target.set(0, 5.6, -1);
+controls.target.set(0, 1.6, 0);
 controls.enableDamping = true;
-controls.minDistance = 8;
-controls.maxDistance = 45;
+controls.enablePan = false;
+controls.minDistance = 5;
+controls.maxDistance = 20;
 controls.maxPolarAngle = Math.PI * 0.52;
 controls.autoRotate = true;
-controls.autoRotateSpeed = 0.8;
+controls.autoRotateSpeed = 1.2;
 
-scene.add(new THREE.HemisphereLight(0xfff1dc, 0x2a3350, 1.15));
-const sun = new THREE.DirectionalLight(0xfff4e2, 2.4);
-sun.position.set(7, 16, 9);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8f9cc8, 1.5));
+const sun = new THREE.DirectionalLight(0xffffff, 2.0);
+sun.position.set(4, 9, 6);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 40 });
-sun.shadow.bias = -0.0005;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 25 });
 scene.add(sun);
-const rim = new THREE.DirectionalLight(0x6fb8ff, 0.9);
-rim.position.set(-8, 6, -10);
-scene.add(rim);
 
-// 地面：一块发光的灵契法阵，加上只显示阴影的接收面。
+// 地面：灵契法阵 + 只显示阴影的接收面
 function ringTexture() {
   const c = document.createElement("canvas");
   c.width = c.height = 512;
   const g = c.getContext("2d");
   const grad = g.createRadialGradient(256, 256, 20, 256, 256, 256);
-  grad.addColorStop(0, "rgba(90,200,255,0.30)");
-  grad.addColorStop(0.55, "rgba(60,120,220,0.10)");
+  grad.addColorStop(0, "rgba(120,210,255,0.34)");
+  grad.addColorStop(0.55, "rgba(70,130,230,0.12)");
   grad.addColorStop(1, "rgba(40,80,200,0)");
   g.fillStyle = grad;
   g.fillRect(0, 0, 512, 512);
-  g.strokeStyle = "rgba(150,225,255,0.55)";
+  g.strokeStyle = "rgba(170,230,255,0.6)";
   g.lineWidth = 2;
   for (const r of [120, 170, 178]) {
     g.beginPath();
@@ -55,9 +51,10 @@ function ringTexture() {
   }
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2;
+    const r1 = i % 2 ? 140 : 166;
     g.beginPath();
     g.moveTo(256 + Math.cos(a) * 124, 256 + Math.sin(a) * 124);
-    g.lineTo(256 + Math.cos(a) * (i % 2 ? 140 : 166), 256 + Math.sin(a) * (i % 2 ? 140 : 166));
+    g.lineTo(256 + Math.cos(a) * r1, 256 + Math.sin(a) * r1);
     g.stroke();
   }
   const tex = new THREE.CanvasTexture(c);
@@ -65,44 +62,75 @@ function ringTexture() {
   return tex;
 }
 const ring = new THREE.Mesh(
-  new THREE.CircleGeometry(11, 64),
+  new THREE.CircleGeometry(4.6, 64),
   new THREE.MeshBasicMaterial({ map: ringTexture(), transparent: true, depthWrite: false }),
 );
 ring.rotation.x = -Math.PI / 2;
 scene.add(ring);
 const shadowCatcher = new THREE.Mesh(
-  new THREE.CircleGeometry(14, 48),
-  new THREE.ShadowMaterial({ opacity: 0.35 }),
+  new THREE.CircleGeometry(6, 48),
+  new THREE.ShadowMaterial({ opacity: 0.32 }),
 );
 shadowCatcher.rotation.x = -Math.PI / 2;
 shadowCatcher.position.y = 0.01;
 shadowCatcher.receiveShadow = true;
 scene.add(shadowCatcher);
 
-const dragon = createLongLight();
-scene.add(dragon.object);
+/* ---------- 图鉴 ---------- */
 
-for (const [key, value] of Object.entries(dragon.info)) {
-  const el = document.querySelector(`[data-info="${key}"]`);
-  if (el) el.textContent = value;
+const creatures = new Map(SPECIES.map((s) => [s.id, createHatchling(s)]));
+let current = null;
+let time = 0;
+let paused = false;
+
+const $ = (sel) => document.querySelector(sel);
+const growInput = $("#grow");
+
+function select(id) {
+  if (current) scene.remove(current.object);
+  current = creatures.get(id);
+  scene.add(current.object);
+  current.setGrow(Number(growInput.value));
+  const s = current.spec;
+  $('[data-info="name"]').textContent = s.name;
+  $('[data-info="element"]').textContent = s.element;
+  $('[data-info="stage"]').textContent = STAGES[s.stage];
+  $('[data-info="trait"]').textContent = s.trait;
+  $('[data-info="next"]').textContent = s.evolvesTo ? STAGES[s.stage + 1] : `${STAGES[s.stage + 1]}（制作中）`;
+  document.documentElement.style.setProperty("--element", `#${s.body.toString(16).padStart(6, "0")}`);
+  for (const b of document.querySelectorAll("#roster button")) {
+    b.setAttribute("aria-pressed", String(b.dataset.id === id));
+  }
 }
 
-const clock = new THREE.Clock();
-let paused = false;
-let time = 0;
+const roster = $("#roster");
+for (const s of SPECIES) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.dataset.id = s.id;
+  b.innerHTML = `<i style="background:#${s.body.toString(16).padStart(6, "0")}"></i>${s.element} · ${s.name}`;
+  b.addEventListener("click", () => select(s.id));
+  roster.append(b);
+}
 
-document.getElementById("btn-roar").addEventListener("click", () => dragon.roar(time));
-const spinBtn = document.getElementById("btn-spin");
+growInput.addEventListener("input", () => current.setGrow(Number(growInput.value)));
+$("#btn-hop").addEventListener("click", () => current.hop(time));
+const spinBtn = $("#btn-spin");
 spinBtn.addEventListener("click", () => {
   controls.autoRotate = !controls.autoRotate;
   spinBtn.setAttribute("aria-pressed", String(controls.autoRotate));
 });
-document.getElementById("btn-export").addEventListener("click", async () => {
+$("#btn-export").addEventListener("click", async () => {
   const { GLTFExporter } = await import("three/addons/GLTFExporter.js");
-  const buffer = await new GLTFExporter().parseAsync(dragon.object, { binary: true });
+  // 描边是自定义着色器，导出时先摘掉，导完再装回去。
+  const outlines = [];
+  current.object.traverse((o) => o.userData.outline && outlines.push([o, o.parent]));
+  for (const [o, p] of outlines) p.remove(o);
+  const buffer = await new GLTFExporter().parseAsync(current.object, { binary: true });
+  for (const [o, p] of outlines) p.add(o);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([buffer], { type: "model/gltf-binary" }));
-  a.download = "long_light.glb";
+  a.download = `${current.spec.id}.glb`;
   a.click();
   URL.revokeObjectURL(a.href);
 });
@@ -111,27 +139,32 @@ function resize() {
   const { clientWidth: w, clientHeight: h } = canvas.parentElement;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
+  // 竖屏时加大视角，保证整只灵体都在画面里。
+  camera.fov = w < h ? Math.min(32 * (h / w) * 0.75, 62) : 32;
   camera.updateProjectionMatrix();
 }
 window.addEventListener("resize", resize);
 resize();
 
-// 供自动化截图使用：?t=1.2 固定在某一时刻并停止自转。
-const fixed = new URLSearchParams(location.search).get("t");
-if (fixed !== null) {
+// 供自动化截图使用：?id=lan&t=1.2&grow=1&hop=1
+const q = new URLSearchParams(location.search);
+if (q.has("grow")) growInput.value = q.get("grow");
+select(q.get("id") ?? SPECIES[0].id);
+if (q.has("t")) {
   paused = true;
-  time = Number(fixed);
+  time = Number(q.get("t"));
   controls.autoRotate = false;
-  if (new URLSearchParams(location.search).has("roar")) dragon.roar(time - 0.9);
+  if (q.has("hop")) current.hop(time - 0.3);
 }
 
+const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = clock.getDelta();
   if (!paused) time += dt;
-  dragon.update(time);
+  current.update(time);
   ring.rotation.z = time * 0.08;
   controls.update();
   renderer.render(scene, camera);
 });
 
-window.__scene = { scene, camera, controls, dragon };
+window.__scene = { scene, camera, controls, creatures };

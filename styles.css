@@ -117,7 +117,13 @@ h1 span {
 }
 
 .card dt {
+  flex: none;
+  margin-right: 12px;
   color: var(--muted);
+}
+
+.card dd {
+  text-align: right;
 }
 
 .card dd {
@@ -125,26 +131,47 @@ h1 span {
 }
 
 .card dd[data-info="element"] {
-  color: var(--ember);
+  color: var(--element, var(--ember));
   font-weight: 600;
 }
 
-.card figure {
-  margin: 0;
+.grow {
+  display: block;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--muted);
 }
 
-.card img {
+.grow input {
   display: block;
   width: 100%;
-  border-radius: 8px;
-  background: #fff;
+  margin-top: 8px;
+  accent-color: var(--element, var(--accent));
 }
 
-.card figcaption {
-  margin-top: 6px;
-  font-size: 11px;
-  color: var(--muted);
-  text-align: center;
+.roster {
+  position: absolute;
+  top: 96px;
+  left: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.roster button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px 9px 10px;
+  text-align: left;
+}
+
+.roster i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.8);
 }
 
 .actions {
@@ -166,6 +193,7 @@ button {
   background: var(--panel);
   backdrop-filter: blur(10px);
   cursor: pointer;
+  white-space: nowrap;
   transition: border-color 0.15s, background 0.15s;
 }
 
@@ -180,7 +208,7 @@ button[aria-pressed="true"] {
   border-color: var(--accent);
 }
 
-#btn-roar {
+#btn-hop {
   border-color: rgba(242, 124, 34, 0.6);
   background: rgba(242, 124, 34, 0.2);
 }
@@ -200,13 +228,38 @@ button[aria-pressed="true"] {
   .card {
     top: auto;
     right: 12px;
-    bottom: 110px;
-    width: 150px;
-    padding: 12px;
+    bottom: 104px;
+    left: 12px;
+    width: auto;
+    padding: 10px 12px;
   }
 
-  .card figure {
+  .card dl {
     display: none;
+  }
+
+  .card h2 {
+    margin-bottom: 8px;
+  }
+
+  .actions {
+    bottom: 40px;
+    gap: 6px;
+  }
+
+  button {
+    padding: 9px 14px;
+    font-size: 13px;
+  }
+
+  .roster {
+    top: 76px;
+    left: 12px;
+  }
+
+  .roster button {
+    padding: 6px 12px 6px 8px;
+    font-size: 12px;
   }
 
   .card h2 {
