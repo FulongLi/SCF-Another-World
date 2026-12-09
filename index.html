@@ -1,139 +1,49 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AnotherWorld - Life Simulator</title>
-    <link rel="stylesheet" href="styles.css">
-</head>
-<body>
-    <div class="container">
-        <header>
-            <h1>🌍 AnotherWorld</h1>
-            <p class="subtitle">Life Simulation System</p>
-        </header>
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>另一个世界 · 龙舍</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three/three.module.min.js",
+          "three/addons/": "./vendor/three/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <main class="viewer">
+      <canvas id="stage" aria-label="可拖动旋转的 3D 龙模型"></canvas>
 
-        <div id="start-screen" class="screen active">
-            <div class="start-content">
-                <h2>Welcome to Life Simulator</h2>
-                <p>Experience a complete life journey from birth to old age</p>
-                <button id="start-btn" class="btn btn-primary">Start New Life</button>
-            </div>
-        </div>
+      <header class="brand">
+        <p class="eyebrow">Spirit Connect · Another World</p>
+        <h1>另一个世界 <span>龙舍</span></h1>
+      </header>
 
-        <div id="game-screen" class="screen">
-            <div class="game-header">
-                <div class="character-info">
-                    <h2 id="character-name">Name</h2>
-                    <div class="age-display">Age: <span id="current-age">0</span> years old</div>
-                    <div class="mbti-display">MBTI: <span id="mbti-type">-</span></div>
-                    <div class="world-info">
-                        <h4>World Context</h4>
-                        <div id="era-name" class="era-display">-</div>
-                        <div class="world-stats">
-                            <span>Economy: <span id="world-economy">-</span></span>
-                            <span>Tech: <span id="world-tech">-</span></span>
-                        </div>
-                    </div>
-                </div>
-                <div class="attributes-panel">
-                    <h3>Attributes</h3>
-                    <div class="attributes-grid">
-                        <div class="attr-item">
-                            <span class="attr-label">Intelligence</span>
-                            <div class="attr-bar">
-                                <div class="attr-fill" id="attr-intelligence" style="width: 50%"></div>
-                            </div>
-                            <span class="attr-value" id="val-intelligence">50</span>
-                        </div>
-                        <div class="attr-item">
-                            <span class="attr-label">Charm</span>
-                            <div class="attr-bar">
-                                <div class="attr-fill" id="attr-charm" style="width: 50%"></div>
-                            </div>
-                            <span class="attr-value" id="val-charm">50</span>
-                        </div>
-                        <div class="attr-item">
-                            <span class="attr-label">Health</span>
-                            <div class="attr-bar">
-                                <div class="attr-fill" id="attr-health" style="width: 50%"></div>
-                            </div>
-                            <span class="attr-value" id="val-health">50</span>
-                        </div>
-                        <div class="attr-item">
-                            <span class="attr-label">Luck</span>
-                            <div class="attr-bar">
-                                <div class="attr-fill" id="attr-luck" style="width: 50%"></div>
-                            </div>
-                            <span class="attr-value" id="val-luck">50</span>
-                        </div>
-                        <div class="attr-item">
-                            <span class="attr-label">Wealth</span>
-                            <div class="attr-bar">
-                                <div class="attr-fill" id="attr-wealth" style="width: 0%"></div>
-                            </div>
-                            <span class="attr-value" id="val-wealth">0</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
+      <aside class="card" aria-label="龙的档案">
+        <p class="card-label">灵契档案 · 原型 01</p>
+        <h2><span data-info="name"></span><small>暂定名</small></h2>
+        <dl>
+          <div><dt>属性</dt><dd data-info="element"></dd></div>
+          <div><dt>体型</dt><dd data-info="body"></dd></div>
+          <div><dt>阶段</dt><dd data-info="stage"></dd></div>
+        </dl>
+        <figure>
+          <img src="assets/concept/long_light.jpg" alt="赤曦的原创设定图" />
+          <figcaption>原创设定图</figcaption>
+        </figure>
+      </aside>
 
-            <div class="game-main">
-                <div class="left-panel">
-                    <div class="state-panel">
-                        <h3>Life States</h3>
-                        <div class="state-grid">
-                            <div class="state-item">
-                                <strong>Education:</strong> <span id="state-education">0</span>
-                            </div>
-                            <div class="state-item">
-                                <strong>Career Level:</strong> <span id="state-career">0</span>
-                            </div>
-                            <div class="state-item">
-                                <strong>Reputation:</strong> <span id="state-reputation">50</span>
-                            </div>
-                            <div class="state-item">
-                                <strong>Relationships:</strong> <span id="state-relationship">-</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="timeline-container">
-                        <h3>Life Timeline</h3>
-                        <div id="timeline" class="timeline"></div>
-                    </div>
-                </div>
-
-                <div class="event-container">
-                    <div id="current-event" class="event-card">
-                        <h3 id="event-title">Event Title</h3>
-                        <p id="event-description">Event description...</p>
-                        <div id="event-choices" class="choices">
-                            <!-- Choice buttons will be dynamically generated -->
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="game-controls">
-                <button id="next-year-btn" class="btn btn-secondary">Next Year</button>
-                <button id="pause-btn" class="btn btn-secondary">Pause</button>
-                <button id="restart-btn" class="btn btn-secondary">Restart</button>
-            </div>
-        </div>
-
-        <div id="end-screen" class="screen">
-            <div class="end-content">
-                <h2>Life Summary</h2>
-                <div id="life-summary"></div>
-                <button id="restart-end-btn" class="btn btn-primary">Start Over</button>
-            </div>
-        </div>
-    </div>
-
-    <script src="world-era.js"></script>
-    <script src="life-state.js"></script>
-    <script src="behavior-choice.js"></script>
-    <script src="narrative.js"></script>
-    <script src="game.js"></script>
-</body>
+      <nav class="actions" aria-label="操作">
+        <button id="btn-roar" type="button">咆哮</button>
+        <button id="btn-spin" type="button" aria-pressed="true">自动旋转</button>
+        <button id="btn-export" type="button">导出 GLB</button>
+      </nav>
+      <p class="hint">拖动旋转 · 滚轮缩放</p>
+    </main>
+    <script type="module" src="src/main.js"></script>
+  </body>
 </html>
