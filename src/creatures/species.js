@@ -109,6 +109,8 @@ export const SPECIES = [
     element: "雷",
     stage: 0,
     model: "hatchling",
+    mesh: "./assets/models/ting.glb",
+    height: 3.6,
     action: "逗它开心",
     view: { y: 1.6, dist: 11 },
     trait: "独行、爆发力强",
