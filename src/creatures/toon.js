@@ -21,18 +21,47 @@ export function toon(color, extra = {}) {
 }
 
 const outlineMat = new THREE.ShaderMaterial({
-  uniforms: { thickness: { value: 0.028 }, color: { value: new THREE.Color(0x35203a) } },
+  uniforms: {
+    thickness: { value: 0.028 },
+    push: { value: 0 },
+    color: { value: new THREE.Color(0x35203a) },
+  },
   vertexShader: `
     uniform float thickness;
+    uniform float push;
     void main() {
       vec3 p = position + normalize(normal) * thickness;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      mv.z -= push; // 往远处推：轮廓线不变，表面小凹坑里就不会钻出黑点
+      gl_Position = projectionMatrix * mv;
     }`,
   fragmentShader: `
     uniform vec3 color;
     void main() { gl_FragColor = vec4(color, 1.0); }`,
   side: THREE.BackSide,
 });
+
+/* 把外部模型（GLB）自带的材质换成同一套卡通色阶，保留它的贴图和顶点色。 */
+export function toonFrom(source) {
+  return new THREE.MeshToonMaterial({
+    color: 0xffffff,
+    map: source.map ?? null,
+    vertexColors: source.vertexColors,
+    gradientMap: ramp,
+  });
+}
+
+/* 给外部模型加描边。thickness 按模型自身的坐标单位给。 */
+export function outlineOf(mesh, thickness) {
+  const mat = outlineMat.clone();
+  mat.uniforms.thickness.value = thickness;
+  // 生成的网格表面有细小起伏，描边往后推一点，免得从凹处钻出来形成黑点。
+  mat.uniforms.push.value = 0.06;
+  const o = new THREE.Mesh(mesh.geometry, mat);
+  o.userData.outline = true;
+  mesh.add(o);
+  return o;
+}
 
 /* 生成一个带描边的网格。描边是同一几何体沿法线外扩后的背面。 */
 export function part(geo, material, { outline = true } = {}) {

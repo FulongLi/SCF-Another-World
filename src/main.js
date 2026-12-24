@@ -3,6 +3,7 @@ import { OrbitControls } from "three/addons/OrbitControls.js";
 import { SPECIES, STAGES } from "./creatures/species.js";
 import { createHatchling } from "./creatures/hatchling.js";
 import { createDrake } from "./creatures/drake.js";
+import { createGenerated } from "./creatures/generated.js";
 
 const canvas = document.getElementById("stage");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -79,8 +80,12 @@ scene.add(shadowCatcher);
 
 /* ---------- 图鉴 ---------- */
 
+// 供自动化截图使用：?id=xi&t=1.2&grow=1&act=0.9（act 为动作已进行的秒数）；
+// ?procedural 强制使用手工拼的模型（用来渲染图转 3D 的参考图）。
+const q = new URLSearchParams(location.search);
 const BUILDERS = { hatchling: createHatchling, drake: createDrake };
-const creatures = new Map(SPECIES.map((s) => [s.id, BUILDERS[s.model](s)]));
+const build = (s) => (s.mesh && !(q.has("procedural") && s.model) ? createGenerated(s) : BUILDERS[s.model](s));
+const creatures = new Map(SPECIES.map((s) => [s.id, build(s)]));
 let current = null;
 let time = 0;
 let paused = false;
@@ -255,8 +260,6 @@ window.addEventListener("resize", () => {
 });
 resize();
 
-// 供自动化截图使用：?id=xi&t=1.2&grow=1&act=0.9（act 为动作已进行的秒数）
-const q = new URLSearchParams(location.search);
 select(q.get("id") ?? SPECIES[0].id);
 if (q.has("grow")) {
   growInput.value = q.get("grow");
@@ -281,4 +284,11 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
 });
 
-window.__scene = { scene, camera, controls, creatures, frame };
+window.__scene = {
+  scene,
+  camera,
+  controls,
+  creatures,
+  frame,
+  ready: Promise.all([...creatures.values()].map((c) => c.ready)),
+};

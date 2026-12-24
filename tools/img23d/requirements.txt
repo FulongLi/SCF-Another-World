@@ -1,0 +1,20 @@
+# 在 Python 3.13、纯 CPU 上验证过的组合。torch 走 PyPI 默认源即可。
+torch
+torchvision
+diffusers==0.32.2
+transformers==4.57.6
+huggingface-hub<1
+peft<0.18
+accelerate
+einops
+omegaconf
+jaxtyping
+typeguard
+opencv-python-headless
+scikit-image
+scipy
+numpy
+pillow
+trimesh
+fast-simplification
+rembg[cpu]

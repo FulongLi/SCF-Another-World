@@ -1,6 +1,7 @@
 /*
  * 灵体图鉴数据。每个条目是一个“物种”在某一阶段的定义。
- * model 决定用哪套基础模型；evolvesTo 指向下一阶段的物种 id，null 表示还没有制作。
+ * model 决定用哪套手工拼的基础模型；mesh 若存在，则改用图转 3D 生成的 GLB（height 是它在场景里的身高），
+ * 手工模型此时只作为生成参考图的“设定稿”（网址加 ?procedural 可以看到它）；evolvesTo 指向下一阶段的物种 id，null 表示还没有制作。
  * action 是“动作”按钮上的文字；view 是查看器的镜头（注视高度和距离）。
  * 名字均为暂定名。
  */
@@ -14,6 +15,8 @@ export const SPECIES = [
     element: "炎",
     stage: 0,
     model: "hatchling",
+    mesh: "./assets/models/xu.glb",
+    height: 3.1,
     action: "逗它开心",
     view: { y: 1.6, dist: 11 },
     trait: "冲在前面的热血型",
