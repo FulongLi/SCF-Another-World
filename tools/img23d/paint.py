@@ -34,6 +34,8 @@ p.add_argument("--smooth", type=int, default=30, help="smoothing passes")
 p.add_argument("--no-mirror", action="store_true", help="the creature is not left/right symmetric")
 p.add_argument("--split", type=float, default=0.07, help="how far past the middle the mirror starts (share of width)")
 p.add_argument("--crease", type=float, default=150.0, help="cost of spreading colour across a concave crease")
+p.add_argument("--part", type=float, default=0.7,
+               help="cost of spreading colour between thin and thick parts (model sizes per e-fold of thickness)")
 p.add_argument("--debug", default=None, help="write the silhouette match here (red = mesh, green = image)")
 a = p.parse_args()
 
@@ -68,6 +70,23 @@ def splat_depth(xy, depth, res):
     ij = np.clip((xy * res).astype(np.int64), 0, res - 1)
     np.maximum.at(z, (ij[:, 1], ij[:, 0]), depth.astype(np.float32))
     return z
+
+
+def thickness(verts, normals_, start):
+    """Radius of the largest ball that fits inside the mesh and touches each vertex (shrinking-ball).
+    Small on wings, fins and horns, large on the head and torso."""
+    tree = cKDTree(verts)
+    me = np.arange(len(verts))
+    r = np.full(len(verts), float(start))
+    for _ in range(20):
+        dist, j = tree.query(verts - normals_ * r[:, None])
+        gap = verts - verts[j]
+        along = 2.0 * np.einsum("ij,ij->i", gap, normals_)
+        shrink = (j != me) & (dist < r * (1 - 1e-3)) & (along > 1e-9)
+        if not shrink.any():
+            break
+        r[shrink] = np.minimum(r[shrink], (gap[shrink] ** 2).sum(axis=1) / along[shrink])
+    return r
 
 
 def rot(yaw, pitch, roll):
@@ -278,16 +297,35 @@ if clean.sum() < 50:
 dvec = V[edges[:, 1]] - V[edges[:, 0]]
 concave = np.maximum(0.0, -np.einsum("ij,ij->i", normals[edges[:, 1]] - normals[edges[:, 0]], dvec) / length)
 length = length * (1.0 + a.crease * concave)
-graph = coo_matrix((np.concatenate([length, length]),
-                    (np.concatenate([edges[:, 0], edges[:, 1]]), np.concatenate([edges[:, 1], edges[:, 0]]))),
-                   shape=(len(V), len(V))).tocsr()
-d_clean, _, n_clean = dijkstra(graph, indices=np.flatnonzero(clean), min_only=True, return_predecessors=True)
-# small parts (horns, crests) have no clean interior: let their own rim win when it is much closer
+by_crease = length
+# A wing can also join the back in a smooth fillet with no crease at all. What still tells the two apart
+# is how thick they are, so a change of thickness along the way costs extra as well.
+logr = np.log(thickness(V, normals, EXTENT))
+for _ in range(8):
+    acc = np.zeros(len(V))
+    cnt = np.zeros(len(V))
+    for i, j in ((0, 1), (1, 0)):
+        np.add.at(acc, edges[:, i], logr[edges[:, j]])
+        np.add.at(cnt, edges[:, i], 1)
+    logr = 0.5 * logr + 0.5 * acc / np.maximum(cnt, 1)
+step = np.abs(logr[edges[:, 0]] - logr[edges[:, 1]])
+length = length + a.part * 2 * EXTENT * np.maximum(0.0, step - 0.02)
+
+
+def nearest_source(cost, sources):
+    both_ways = (np.concatenate([edges[:, 0], edges[:, 1]]), np.concatenate([edges[:, 1], edges[:, 0]]))
+    graph = coo_matrix((np.concatenate([cost, cost]), both_ways), shape=(len(V), len(V))).tocsr()
+    dist, _, src = dijkstra(graph, indices=np.flatnonzero(sources), min_only=True, return_predecessors=True)
+    return dist, src
+
+
+d_clean, n_clean = nearest_source(length, clean)
+# Small parts (horns, crests) have no clean interior: let their own rim win when it is much closer
+# and about as thick as the spot being coloured (so a wing's rim does not claim the back next to it).
 smooth_vis = visible & (rough < 0.08)
-d_any, _, n_any = dijkstra(graph, indices=np.flatnonzero(smooth_vis if smooth_vis.any() else visible),
-                           min_only=True, return_predecessors=True)
+d_any, n_any = nearest_source(by_crease, smooth_vis if smooth_vis.any() else visible)
 reach = 0.03 * np.linalg.norm(V.max(axis=0) - V.min(axis=0))
-own = (d_any + reach < d_clean) & (d_any < 2 * reach)
+own = (d_any + reach < d_clean) & (d_any < 2 * reach) & (np.abs(logr - logr[n_any]) < 0.6)
 nearest = np.where(own, n_any, n_clean)
 hid = np.flatnonzero(~visible)
 ok = nearest[hid] >= 0
