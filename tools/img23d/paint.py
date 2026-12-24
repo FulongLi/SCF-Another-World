@@ -36,6 +36,9 @@ p.add_argument("--split", type=float, default=0.07, help="how far past the middl
 p.add_argument("--crease", type=float, default=150.0, help="cost of spreading colour across a concave crease")
 p.add_argument("--part", type=float, default=0.7,
                help="cost of spreading colour between thin and thick parts (model sizes per e-fold of thickness)")
+p.add_argument("--rare", type=float, default=0.4,
+               help="head start (in model sizes) that the commonest colour gets over the rarest when filling "
+                    "hidden surface: a hidden tail takes the body colour, not the belly patch that happens to be nearer")
 p.add_argument("--debug", default=None, help="write the silhouette match here (red = mesh, green = image)")
 a = p.parse_args()
 
@@ -72,21 +75,22 @@ def splat_depth(xy, depth, res):
     return z
 
 
-def thickness(verts, normals_, start):
-    """Radius of the largest ball that fits inside the mesh and touches each vertex (shrinking-ball).
+def thickness(verts, normals_, size):
+    """Radius of the largest ball that fits inside the mesh and touches each vertex.
     Small on wings, fins and horns, large on the head and torso."""
-    tree = cKDTree(verts)
-    me = np.arange(len(verts))
-    r = np.full(len(verts), float(start))
-    for _ in range(20):
-        dist, j = tree.query(verts - normals_ * r[:, None])
-        gap = verts - verts[j]
-        along = 2.0 * np.einsum("ij,ij->i", gap, normals_)
-        shrink = (j != me) & (dist < r * (1 - 1e-3)) & (along > 1e-9)
-        if not shrink.any():
-            break
-        r[shrink] = np.minimum(r[shrink], (gap[shrink] ** 2).sum(axis=1) / along[shrink])
-    return r
+    v = verts.astype(np.float32)
+    nn = normals_.astype(np.float32)
+    # Vertices right next to the one being measured say nothing about the far wall, only about how
+    # bumpy the surface is, so they are left out.
+    near2 = np.float32((0.02 * size) ** 2)
+    r = np.empty(len(v), np.float32)
+    for i in range(0, len(v), 256):
+        gap = v[i:i + 256, None] - v[None]  # from every other vertex to these ones
+        d2 = np.einsum("ijk,ijk->ij", gap, gap)
+        along = np.einsum("ijk,ik->ij", gap, nn[i:i + 256])
+        ball = np.where((d2 > near2) & (along > 1e-6), d2 / (2 * np.maximum(along, 1e-6)), np.inf)
+        r[i:i + 256] = ball.min(axis=1)
+    return np.minimum(r, size).astype(np.float64)
 
 
 def rot(yaw, pitch, roll):
@@ -250,27 +254,29 @@ if not a.no_mirror:
     sub = V[:: max(1, len(V) // 4000)]
 
     def asym(c):
-        return tree_v.query(sub * [-1, 1, 1] + [2 * c, 0, 0])[0].mean()
+        # median, so a tail that swings to one side does not hide an otherwise symmetric body
+        return np.median(tree_v.query(sub * [-1, 1, 1] + [2 * c, 0, 0])[0])
 
     cx = (V[:, 0].max() + V[:, 0].min()) / 2
     width = V[:, 0].max() - V[:, 0].min()
     cx = min((cx + t * width for t in np.linspace(-0.06, 0.06, 25)), key=asym)
     err = asym(cx) / width
     print("mirror plane x=%.3f asymmetry %.4f" % (cx, err))
-    if err < 0.02 and abs(np.degrees(CAM[0])) > 5:
+    if err < 0.01 and abs(np.degrees(CAM[0])) > 5:
         # test the mirrored point itself against the camera: no snapping, so the result is coherent
         Vm = V * [-1, 1, 1] + [2 * cx, 0, 0]
         uv_m, depth_m = project(Vm, CAM)
         ij_m = np.clip((uv_m * Z).astype(np.int64), 0, Z - 1)
         pij_m = np.clip((uv_m * [W, H]).astype(np.int64), 0, [W - 1, H - 1])
         facing_m = (normals * [-1, 1, 1]) @ F[0]
-        mirror_ok = ((facing_m > 0.3) & (depth_m >= zbuf[ij_m[:, 1], ij_m[:, 0]] - 2 * eps)
+        on_surface = tree_v.query(Vm)[0] < 0.012 * width  # parts that are not symmetric have no mirror image
+        mirror_ok = ((facing_m > 0.3) & (depth_m >= zbuf[ij_m[:, 1], ij_m[:, 0]] - 2 * eps) & on_surface
                      & inner[pij_m[:, 1], pij_m[:, 0]] & ~edge[ij_m[:, 1], ij_m[:, 0]])
 # split a little past the middle so centred details (mouth, forehead mark) stay in one piece
 far = ((V[:, 0] - cx) * np.sign(np.sin(CAM[0])) < -a.split * (V[:, 0].max() - V[:, 0].min())
        if mirror_ok.any() else np.zeros(len(V), bool))
-mirror_ok &= far
-visible &= ~far | ~mirror_ok.any()  # the far half is painted through the mirror only
+mirror_ok &= far  # the far half prefers the mirror; where the mirror has no answer it keeps its own view
+side_facing = np.where(far, (normals * [-1, 1, 1]) @ F[0], facing)  # how squarely each vertex meets its camera
 
 # --- colours ------------------------------------------------------------------------
 rgb = np.asarray(img).astype(np.float32) / 255.0
@@ -300,7 +306,11 @@ length = length * (1.0 + a.crease * concave)
 by_crease = length
 # A wing can also join the back in a smooth fillet with no crease at all. What still tells the two apart
 # is how thick they are, so a change of thickness along the way costs extra as well.
-logr = np.log(thickness(V, normals, EXTENT))
+radius = thickness(V, normals, 2 * EXTENT)
+logr = np.log(radius)
+for _ in range(3):  # the ball shrinks to nothing along a sharp edge; that is not a different part
+    np.maximum.at(logr, edges[:, 0], logr[edges[:, 1]])
+    np.maximum.at(logr, edges[:, 1], logr[edges[:, 0]])
 for _ in range(8):
     acc = np.zeros(len(V))
     cnt = np.zeros(len(V))
@@ -312,14 +322,45 @@ step = np.abs(logr[edges[:, 0]] - logr[edges[:, 1]])
 length = length + a.part * 2 * EXTENT * np.maximum(0.0, step - 0.02)
 
 
-def nearest_source(cost, sources):
-    both_ways = (np.concatenate([edges[:, 0], edges[:, 1]]), np.concatenate([edges[:, 1], edges[:, 0]]))
-    graph = coo_matrix((np.concatenate([cost, cost]), both_ways), shape=(len(V), len(V))).tocsr()
-    dist, _, src = dijkstra(graph, indices=np.flatnonzero(sources), min_only=True, return_predecessors=True)
-    return dist, src
+def nearest_source(cost, sources, handicap=None):
+    """Distance along the surface to the nearest source vertex, and which one it is. `handicap` is an
+    extra distance per source, as if that source started further away."""
+    n = len(V)
+    idx = np.flatnonzero(sources)
+    extra = np.zeros(len(idx)) if handicap is None else handicap[idx]
+    # one extra node (n) joined to every source, so a single search handles the handicaps
+    rows = np.concatenate([edges[:, 0], edges[:, 1], np.full(len(idx), n)])
+    cols = np.concatenate([edges[:, 1], edges[:, 0], idx])
+    graph = coo_matrix((np.concatenate([cost, cost, extra + 1e-9]), (rows, cols)), shape=(n + 1, n + 1)).tocsr()
+    dist, before = dijkstra(graph, indices=n, return_predecessors=True)
+    src = np.arange(n + 1)
+    src[before < 0] = -1
+    while True:  # walk every vertex back to the source its path starts from
+        step_back = np.where(src >= 0, before[np.maximum(src, 0)], n)
+        go = (step_back != n) & (step_back >= 0)
+        if not go.any():
+            break
+        src[go] = step_back[go]
+    return dist[:n], src[:n]
 
 
-d_clean, n_clean = nearest_source(length, clean)
+def rarity(colours, k=6):
+    """0 for vertices of the commonest colour, up to 1 for a colour almost nothing else has."""
+    centres = colours[[0]]
+    for _ in range(k - 1):  # farthest-point start, so the result does not depend on chance
+        far_ = np.linalg.norm(colours[:, None] - centres[None], axis=2).min(axis=1).argmax()
+        centres = np.concatenate([centres, colours[[far_]]])
+    for _ in range(8):
+        label = np.linalg.norm(colours[:, None] - centres[None], axis=2).argmin(axis=1)
+        centres = np.stack([colours[label == i].mean(axis=0) if (label == i).any() else centres[i]
+                            for i in range(len(centres))])
+    share = np.bincount(label, minlength=len(centres)) / len(label)
+    return 1.0 - share[label] / share.max()
+
+
+handicap = np.zeros(len(V))
+handicap[clean] = a.rare * 2 * EXTENT * rarity(vcol[clean])
+d_clean, n_clean = nearest_source(length, clean, handicap)
 # Small parts (horns, crests) have no clean interior: let their own rim win when it is much closer
 # and about as thick as the spot being coloured (so a wing's rim does not claim the back next to it).
 smooth_vis = visible & (rough < 0.08)
@@ -333,6 +374,12 @@ vcol[hid[ok]] = vcol[nearest[hid[ok]]]
 if (~ok).any():  # pieces not connected to anything visible
     tree = cKDTree(V[clean])
     vcol[hid[~ok]] = vcol[np.flatnonzero(clean)[tree.query(V[hid[~ok]])[1]]]
+# The back of a thin part (a wing, a fin, a horn) shows what its front shows: look straight through it.
+across, opposite = cKDTree(V).query(V - 2 * radius[:, None] * normals)
+through = (~visible & (radius < 0.025 * 2 * EXTENT) & (across < radius)
+           & (side_facing[opposite] > 0.1) & (side_facing < side_facing[opposite])
+           & (np.einsum("ij,ij->i", normals, normals[opposite]) < -0.3))
+vcol[through] = vcol[opposite[through]]
 hidden = ~visible
 for _ in range(3):  # soften the borders between filled regions
     acc = np.zeros_like(vcol)
