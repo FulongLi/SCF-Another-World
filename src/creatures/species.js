@@ -85,6 +85,8 @@ export const SPECIES = [
     element: "风",
     stage: 0,
     model: "hatchling",
+    mesh: "./assets/models/lam.glb",
+    height: 3.45,
     action: "逗它开心",
     view: { y: 1.6, dist: 11 },
     trait: "自由、灵活、爱交朋友",
